@@ -8,25 +8,43 @@ A small macOS app that pulls hormone readings out of a Mira report PDF and write
 > Not a medical device and not medical advice. Check anything that matters against the
 > original report and talk to your clinician.
 
-## Build it
+## Get it
 
-The compiled app is not checked in. Build it once:
+### Download a build (no Xcode needed)
+
+Every push is built by GitHub Actions. Grab the newest one from
+[**Releases**](../../releases), or from the
+[Actions tab](../../actions) if you want a build from a specific commit.
+
+**macOS will block it on first launch, and this is expected.** The app *is* signed, but
+signed locally rather than notarized by Apple — notarization requires a paid Apple
+Developer account. Double-clicking a downloaded copy fails silently until you clear the
+quarantine flag macOS attaches to anything downloaded:
+
+1. Unzip `Mira-PDF-to-CSV.zip`.
+2. Drag **Mira PDF to CSV.app** into your Applications folder.
+3. Run this in Terminal, once:
 
 ```
-./build.sh
+xattr -dr com.apple.quarantine "/Applications/Mira PDF to CSV.app"
 ```
 
-That produces `Mira PDF to CSV.app` in the repo root. You need the Xcode command line
-tools (`xcode-select --install`) and macOS 13 or later. There are no other dependencies —
+After that it opens normally, forever. If you skip step 3 the app will not start, and
+macOS may claim it is damaged — it isn't, it's just unnotarized.
+
+### Or build it yourself
+
+Open `Mira PDF to CSV.xcodeproj` in Xcode and press **⌘R**. Signing is set to
+*Sign to Run Locally*, so it needs **no Apple ID and no developer account**. An app you
+build yourself is never quarantined, so it just runs.
+
+Requires Xcode 15 or later and macOS 13 or later. There are no package dependencies —
 the app uses only PDFKit, AppKit and SwiftUI.
 
 ## Use it
 
-Open **Mira PDF to CSV.app**, drop a Mira report PDF on the window (or click *Choose PDF…*),
-check the summary, then click **Save CSV…** and pick where it goes.
-
-First launch: macOS will say the app is from an unidentified developer, because it is
-ad-hoc signed rather than notarized. Right-click the app → **Open** → **Open**. Once only.
+Drop a Mira report PDF on the window (or click *Choose PDF…*), check the summary, then
+click **Save CSV…** and pick where it goes.
 
 ## Output
 
@@ -71,13 +89,20 @@ that do not line up with `page.string`, which silently scrambles the text.
 
 ## Layout
 
-- `Sources/MiraParser.swift` — PDF reading, parsing and CSV generation. No UI.
+- `Sources/MiraParser.swift` — PDF reading, parsing and CSV generation. No UI, no
+  dependencies; this is the part worth reviewing if you care about correctness.
 - `Sources/MiraExtractApp.swift` — the window, drop zone and save panel.
+- `Sources/MiraExtract.entitlements` — sandbox, minus network.
+- `.github/workflows/build.yml` — builds, verifies and publishes each release.
 
 ## Privacy
 
-The app runs entirely on your Mac. It reads the PDF you give it, writes the CSV where you
-tell it to, and does nothing else — no network access, no analytics, no telemetry.
+The app is sandboxed and has **no network entitlement**, so it is not merely promising not
+to phone home — macOS will not let it. It can read the file you open or drop and write the
+file you save, and nothing else. No analytics, no telemetry, no network of any kind.
+
+CI checks this on every build: if the app ever stops being sandboxed or starts requesting
+network access, the build fails.
 
 ## License
 

@@ -1,0 +1,120 @@
+name: Build
+
+# Every push builds a downloadable app. Pushing a v* tag also publishes a release.
+# Use the "Run workflow" button on the Actions tab to build on demand.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: xcodebuild -version
+
+      - name: Build (Release)
+        run: |
+          xcodebuild \
+            -project "Mira PDF to CSV.xcodeproj" \
+            -scheme "Mira PDF to CSV" \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Verify the built app
+        run: |
+          APP="build/Build/Products/Release/Mira PDF to CSV.app"
+          test -d "$APP" || { echo "::error::app was not produced"; exit 1; }
+
+          # Ad-hoc signature must be intact, or macOS refuses to run it at all.
+          codesign --verify --strict --verbose=2 "$APP"
+
+          # Must be universal, so it runs on Intel Macs as well as Apple Silicon.
+          ARCHS=$(lipo -archs "$APP/Contents/MacOS/Mira PDF to CSV")
+          echo "architectures: $ARCHS"
+          case "$ARCHS" in
+            *x86_64*arm64*|*arm64*x86_64*) ;;
+            *) echo "::error::expected a universal binary, got: $ARCHS"; exit 1 ;;
+          esac
+
+          # The privacy claim in the README is only true if these hold.
+          ENT=$(codesign -d --entitlements :- "$APP" 2>/dev/null)
+
+          if ! grep -q "com.apple.security.app-sandbox" <<<"$ENT"; then
+            echo "::error::app is not sandboxed"; exit 1
+          fi
+          if grep -q "com.apple.security.network" <<<"$ENT"; then
+            echo "::error::app requests network access"; exit 1
+          fi
+          if grep -q "get-task-allow" <<<"$ENT"; then
+            echo "::error::release build carries the debug entitlement"; exit 1
+          fi
+
+          echo "Verified: signed, universal, sandboxed, no network."
+
+      - name: Package
+        run: |
+          # ditto preserves the bundle structure and the code signature.
+          # Plain `zip` corrupts both and the app will not launch.
+          ditto -c -k --keepParent \
+            "build/Build/Products/Release/Mira PDF to CSV.app" \
+            "Mira-PDF-to-CSV.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mira-PDF-to-CSV
+          path: Mira-PDF-to-CSV.zip
+          if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          ## Install
+
+          macOS blocks this app on first launch. It is signed, but signed locally
+          rather than notarized by Apple, which requires a paid Apple Developer
+          account. **Double-clicking it will fail** until you clear the download flag.
+
+          1. Download and unzip `Mira-PDF-to-CSV.zip`.
+          2. Drag **Mira PDF to CSV.app** to your Applications folder.
+          3. Open Terminal and run this once:
+
+          ```
+          xattr -dr com.apple.quarantine "/Applications/Mira PDF to CSV.app"
+          ```
+
+          Then open it normally. You only do this once.
+
+          Prefer not to use Terminal? Open the project in Xcode and press ⌘R — an app
+          you build yourself is never quarantined.
+
+          ## About
+
+          Universal (Intel and Apple Silicon), macOS 13 or later. Sandboxed with no
+          network access: it reads the PDF you give it and writes the CSV you ask for,
+          and cannot send anything anywhere.
+
+          Unofficial. Not affiliated with Quanovate or Mira. Not a medical device.
+          NOTES
+
+          gh release create "${GITHUB_REF_NAME}" \
+            "Mira-PDF-to-CSV.zip" \
+            --title "${GITHUB_REF_NAME}" \
+            --notes-file notes.md

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- The app runs in the sandbox with no network entitlement, so "it never sends
+         your data anywhere" is enforced by the OS rather than just promised. -->
+    <key>com.apple.security.app-sandbox</key>
+    <true/>
+    <!-- Covers both the PDF you open or drop and the CSV you save. -->
+    <key>com.apple.security.files.user-selected.read-write</key>
+    <true/>
+</dict>
+</plist>
