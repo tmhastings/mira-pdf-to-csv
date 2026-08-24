@@ -1,0 +1,8 @@
+# Built product — rebuild with ./build.sh
+*.app/
+
+# Never commit report PDFs or extracted data; they are personal medical records.
+*.pdf
+*.csv
+
+.DS_Store
