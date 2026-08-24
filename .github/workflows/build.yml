@@ -18,7 +18,7 @@ jobs:
     runs-on: macos-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Show toolchain
         run: xcodebuild -version
@@ -74,7 +74,7 @@ jobs:
             "build/Build/Products/Release/Mira PDF to CSV.app" \
             "Mira-PDF-to-CSV.zip"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: Mira-PDF-to-CSV
           path: Mira-PDF-to-CSV.zip
@@ -88,22 +88,27 @@ jobs:
           cat > notes.md <<'NOTES'
           ## Install
 
-          macOS blocks this app on first launch. It is signed, but signed locally
-          rather than notarized by Apple, which requires a paid Apple Developer
-          account. **Double-clicking it will fail** until you clear the download flag.
+          macOS blocks this app on first launch. It is signed, but signed locally rather
+          than notarized by Apple, which requires a paid Apple Developer account.
 
-          1. Download and unzip `Mira-PDF-to-CSV.zip`.
-          2. Drag **Mira PDF to CSV.app** to your Applications folder.
-          3. Open Terminal and run this once:
+          Clear the download flag **on the zip, before opening the app**:
+
+          1. Download `Mira-PDF-to-CSV.zip` below.
+          2. Run this in Terminal, once:
 
           ```
-          xattr -dr com.apple.quarantine "/Applications/Mira PDF to CSV.app"
+          xattr -d com.apple.quarantine ~/Downloads/Mira-PDF-to-CSV.zip
           ```
 
-          Then open it normally. You only do this once.
+          3. Double-click the zip, then drag **Mira PDF to CSV.app** to Applications.
 
-          Prefer not to use Terminal? Open the project in Xcode and press ⌘R — an app
-          you build yourself is never quarantined.
+          **Order matters.** Clear the flag on the zip, not the app, and do it before the
+          first launch attempt — once macOS has blocked the app, `xattr` on the app itself
+          fails with *Operation not permitted*. If that happened: delete the unpacked app,
+          run the command on the zip, unpack again.
+
+          Prefer not to use Terminal? Open the project in Xcode and press Cmd-R. An app you
+          build yourself is never quarantined.
 
           ## About
 

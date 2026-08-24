@@ -18,19 +18,31 @@ Every push is built by GitHub Actions. Grab the newest one from
 
 **macOS will block it on first launch, and this is expected.** The app *is* signed, but
 signed locally rather than notarized by Apple — notarization requires a paid Apple
-Developer account. Double-clicking a downloaded copy fails silently until you clear the
-quarantine flag macOS attaches to anything downloaded:
+Developer account. macOS attaches a quarantine flag to anything downloaded, and refuses to
+run unnotarized apps that carry it.
 
-1. Unzip `Mira-PDF-to-CSV.zip`.
-2. Drag **Mira PDF to CSV.app** into your Applications folder.
-3. Run this in Terminal, once:
+Clear the flag **on the zip, before you open the app**:
 
-```
-xattr -dr com.apple.quarantine "/Applications/Mira PDF to CSV.app"
-```
+1. Download `Mira-PDF-to-CSV.zip` from the release.
+2. Run this in Terminal, once:
 
-After that it opens normally, forever. If you skip step 3 the app will not start, and
-macOS may claim it is damaged — it isn't, it's just unnotarized.
+   ```
+   xattr -d com.apple.quarantine ~/Downloads/Mira-PDF-to-CSV.zip
+   ```
+
+3. Double-click the zip to unpack it, then drag **Mira PDF to CSV.app** to Applications.
+
+It now opens normally, and you never have to do this again.
+
+**Order matters.** Do this on the zip, not on the app, and do it before the first launch
+attempt. Once macOS has blocked the app it marks the bundle as protected, and `xattr` on
+the app itself then fails with *Operation not permitted*. If you have already hit that:
+delete the unpacked app, run the command above on the zip, and unpack it again.
+
+If you would rather not touch Terminal, try opening the app, then go to **System Settings →
+Privacy & Security** and look for an **Open Anyway** button near the bottom. That path is
+Apple's, not something this project controls, and it does not always appear for locally
+signed apps — the Terminal command above is the one that reliably works.
 
 ### Or build it yourself
 
@@ -40,6 +52,9 @@ build yourself is never quarantined, so it just runs.
 
 Requires Xcode 15 or later and macOS 13 or later. There are no package dependencies —
 the app uses only PDFKit, AppKit and SwiftUI.
+
+This is the easiest route if you have Xcode: an app you build yourself is never
+quarantined, so none of the above applies.
 
 ## Use it
 
