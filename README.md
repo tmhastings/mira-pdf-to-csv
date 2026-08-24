@@ -8,7 +8,23 @@ A small macOS app that pulls hormone readings out of a Mira report PDF and write
 > Not a medical device and not medical advice. Check anything that matters against the
 > original report and talk to your clinician.
 
-## Get it
+## Use it in your browser — nothing to install
+
+**https://tmhastings.github.io/mira-pdf-to-csv/**
+
+Drop your PDF on the page and download the CSV. It works in any modern browser on any
+computer, Mac or not, and there is nothing to download, sign or unblock.
+
+Your report never leaves your device. The PDF is read by JavaScript in your browser —
+there is no server, no upload and no analytics, and pdf.js is served from this site
+rather than a CDN, so the page makes no third-party requests at all. Load it once and it
+keeps working with the network switched off.
+
+The browser version and the Mac app share the same extraction logic and were checked
+against each other: on the sample report they produce byte-for-byte identical CSVs
+(matching SHA-256).
+
+## Or get the Mac app
 
 ### Download a build (no Xcode needed)
 
@@ -109,6 +125,10 @@ that do not line up with `page.string`, which silently scrambles the text.
 - `Sources/MiraExtractApp.swift` — the window, drop zone and save panel.
 - `Sources/MiraExtract.entitlements` — sandbox, minus network.
 - `.github/workflows/build.yml` — builds, verifies and publishes each release.
+- `docs/` — the browser version, served by GitHub Pages. `docs/mira-parser.js` is a
+  direct port of `MiraParser.swift` and must stay behaviourally identical to it.
+- `docs/vendor/` — [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0), vendored so
+  the page makes no third-party requests and works offline.
 
 ## Privacy
 

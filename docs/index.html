@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mira PDF → CSV</title>
+<meta name="description" content="Turn a Mira report PDF into a spreadsheet. Runs entirely in your browser; nothing is uploaded.">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Mira PDF <span aria-hidden="true">→</span><span class="sr-only">to</span> CSV</h1>
+    <p class="lede">Turn a Mira report PDF into a spreadsheet of your FSH, LH, E3G and PDG readings.</p>
+  </header>
+
+  <p class="privacy" role="note">
+    <strong>Your report never leaves this device.</strong>
+    The PDF is read by JavaScript running in your browser. There is no server, no upload
+    and no analytics — this page is static files on GitHub Pages. You can turn off your
+    Wi-Fi before using it and it will still work.
+  </p>
+
+  <div id="drop" class="drop" tabindex="0" role="button"
+       aria-label="Choose a Mira report PDF, or drop one here">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+      <path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="M9.5 14.5 12 12l2.5 2.5"/>
+    </svg>
+    <p class="drop-title">Drop your Mira report PDF here</p>
+    <p class="drop-sub">or <button type="button" id="browse" class="linkish">choose a file</button></p>
+    <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+  </div>
+
+  <section id="status" class="status" hidden aria-live="polite"></section>
+
+  <section id="result" class="result" hidden>
+    <div class="summary">
+      <div><span class="label">Tests found</span><span id="s-tests" class="value"></span></div>
+      <div><span class="label">Readings</span><span id="s-readings" class="value"></span></div>
+      <div><span class="label">Date range</span><span id="s-range" class="value"></span></div>
+    </div>
+
+    <div id="notes" class="notes" hidden></div>
+
+    <div class="actions">
+      <button type="button" id="download" class="primary">Download CSV</button>
+      <button type="button" id="again" class="secondary">Use another file</button>
+    </div>
+
+    <details class="preview">
+      <summary>Preview the data</summary>
+      <div class="table-scroll"><table id="table"></table></div>
+    </details>
+  </section>
+
+  <section class="about">
+    <h2>What it does</h2>
+    <p>
+      Reads the <strong>Data recorded</strong> tables at the back of your Mira report and
+      writes one row per test: date, time, FSH, LH, E3G and PDG. Rows come out oldest first.
+    </p>
+    <p>
+      Some results are reported as out of range, like <code>PdG &gt; 30.0</code>. Dropping the
+      <code>&gt;</code> would misstate your data, and keeping it in the value cell would turn
+      the column into text and break charting. So the value column holds the limit and a
+      <strong>Flags</strong> column records that it was a limit — nothing is lost, and the
+      numbers still chart.
+    </p>
+    <p class="fineprint">
+      Unofficial and independent. Not affiliated with, endorsed by or supported by Quanovate
+      or Mira. Not a medical device and not medical advice — check anything that matters
+      against the original report and talk to your clinician.
+      <a href="https://github.com/tmhastings/mira-pdf-to-csv">Source on GitHub</a>.
+    </p>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

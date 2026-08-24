@@ -150,8 +150,13 @@ private let hormoneKeys = ["FSH", "LH", "E3G", "PDG"]
 /// Matches a printed row such as `PdG > 30.0 μg/ml 9:15 AM`.
 /// The unit and the timestamp are both required, which is what keeps chart axis
 /// labels (`FSH 9.6   4.6   8.6`) from being mistaken for measurements.
+///
+/// The unit tolerates internal whitespace because PDF text extractors split glyph
+/// runs wherever the font changes. In this report the micro sign is set in a
+/// different font from the rest of "μg/ml", so some extractors emit it as its own
+/// run and the rebuilt row reads "PdG 28.9 μ g/ml 9:27 AM".
 private let readingPattern = try! NSRegularExpression(
-    pattern: #"\b(LH|FSH|E3G|PdG|PDG|PDg|Pdg)\s*(<|>)?\s*([0-9]+(?:\.[0-9]+)?)\s*(?:m?[IlL]?U/m[lL]|ng/m[lL]|[μuµ]g/m[lL])\s*([0-9]{1,2}:[0-9]{2})\s*([AP]M)"#,
+    pattern: #"\b(LH|FSH|E3G|PdG|PDG|PDg|Pdg)\s*(<|>)?\s*([0-9]+(?:\.[0-9]+)?)\s*(?:m\s*[IlL]?\s*U|[nμuµ]?\s*g)\s*/\s*m\s*[lL]\s*([0-9]{1,2}:[0-9]{2})\s*([AP]M)"#,
     options: [.caseInsensitive]
 )
 
