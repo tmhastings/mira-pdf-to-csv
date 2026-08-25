@@ -1,0 +1,58 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      # The site ships its own copy of pdf.js. Node cannot use the browser build,
+      # so the test pulls the matching legacy build at the same version.
+      - name: Install pdf.js for the test runner
+        run: npm install --no-save pdfjs-dist@5.4.149
+
+      - name: Vendored pdf.js matches the version under test
+        run: |
+          # The minified build only exposes the version as a bare assignment,
+          # so match the literal rather than a named identifier.
+          VENDORED=$(grep -oE '"[0-9]+\.[0-9]+\.[0-9]+"' docs/vendor/pdf.min.mjs | tr -d '"' | head -1)
+          INSTALLED=$(node -p "require('./node_modules/pdfjs-dist/package.json').version")
+          echo "vendored: ${VENDORED:-unknown}, installed: $INSTALLED"
+          if [ -n "$VENDORED" ] && [ "$VENDORED" != "$INSTALLED" ]; then
+            echo "::error::docs/vendor/pdf.min.mjs is $VENDORED but the test runs against $INSTALLED"
+            exit 1
+          fi
+
+      - name: Parse a synthetic report and check the CSV exactly
+        run: |
+          python3 tools/make-fixture.py /tmp/fixture.pdf
+          node tools/test-parser.mjs /tmp/fixture.pdf
+
+      # The site's core promise is that nothing leaves the reader's device.
+      # Anything that could reach off-origin at runtime should fail the build.
+      - name: No third-party requests
+        run: |
+          HITS=$(grep -rnoE 'https?://[^"'"'"' )]+' docs --include='*.html' --include='*.css' \
+                   --include='app.js' --include='mira-parser.js' || true)
+          # Links the reader clicks are fine; anything the page fetches is not.
+          OFFENDERS=$(echo "$HITS" | grep -vE 'github\.com/tmhastings|www\.w3\.org|mozilla\.org/pdf\.js' || true)
+          if [ -n "$OFFENDERS" ]; then
+            echo "::error::off-origin URLs found in the site:"; echo "$OFFENDERS"; exit 1
+          fi
+          if grep -rnE '\b(XMLHttpRequest|navigator\.sendBeacon|importScripts)\b' \
+               docs/app.js docs/mira-parser.js; then
+            echo "::error::unexpected network API in site code"; exit 1
+          fi
+          echo "No third-party URLs or network APIs in the site code."

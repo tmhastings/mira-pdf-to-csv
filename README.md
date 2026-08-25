@@ -1,6 +1,9 @@
 # Mira PDF → CSV
 
-A small macOS app that pulls hormone readings out of a Mira report PDF and writes them to a CSV.
+**[tmhastings.github.io/mira-pdf-to-csv](https://tmhastings.github.io/mira-pdf-to-csv/)**
+
+Turn a Mira report PDF into a spreadsheet of your FSH, LH, E3G and PDG readings.
+Drop the PDF on the page, download the CSV. Nothing to install.
 
 > Unofficial and independent. Not affiliated with, endorsed by, or supported by Quanovate
 > or Mira. It reads a PDF you already have; it does not connect to any Mira service.
@@ -8,74 +11,16 @@ A small macOS app that pulls hormone readings out of a Mira report PDF and write
 > Not a medical device and not medical advice. Check anything that matters against the
 > original report and talk to your clinician.
 
-## Use it in your browser — nothing to install
+## Your report never leaves your device
 
-**https://tmhastings.github.io/mira-pdf-to-csv/**
+The PDF is read by JavaScript running in your browser. There is no server to send it to,
+no upload, no analytics and no cookies — the site is static files on GitHub Pages.
+[pdf.js](https://github.com/mozilla/pdf.js) is served from this site rather than a CDN, so
+the page makes **no third-party requests at all**. Load it once and it keeps working with
+the network switched off.
 
-Drop your PDF on the page and download the CSV. It works in any modern browser on any
-computer, Mac or not, and there is nothing to download, sign or unblock.
-
-Your report never leaves your device. The PDF is read by JavaScript in your browser —
-there is no server, no upload and no analytics, and pdf.js is served from this site
-rather than a CDN, so the page makes no third-party requests at all. Load it once and it
-keeps working with the network switched off.
-
-The browser version and the Mac app share the same extraction logic and were checked
-against each other: on the sample report they produce byte-for-byte identical CSVs
-(matching SHA-256).
-
-## Or get the Mac app
-
-### Download a build (no Xcode needed)
-
-Every push is built by GitHub Actions. Grab the newest one from
-[**Releases**](../../releases), or from the
-[Actions tab](../../actions) if you want a build from a specific commit.
-
-**macOS will block it on first launch, and this is expected.** The app *is* signed, but
-signed locally rather than notarized by Apple — notarization requires a paid Apple
-Developer account. macOS attaches a quarantine flag to anything downloaded, and refuses to
-run unnotarized apps that carry it.
-
-Clear the flag **on the zip, before you open the app**:
-
-1. Download `Mira-PDF-to-CSV.zip` from the release.
-2. Run this in Terminal, once:
-
-   ```
-   xattr -d com.apple.quarantine ~/Downloads/Mira-PDF-to-CSV.zip
-   ```
-
-3. Double-click the zip to unpack it, then drag **Mira PDF to CSV.app** to Applications.
-
-It now opens normally, and you never have to do this again.
-
-**Order matters.** Do this on the zip, not on the app, and do it before the first launch
-attempt. Once macOS has blocked the app it marks the bundle as protected, and `xattr` on
-the app itself then fails with *Operation not permitted*. If you have already hit that:
-delete the unpacked app, run the command above on the zip, and unpack it again.
-
-If you would rather not touch Terminal, try opening the app, then go to **System Settings →
-Privacy & Security** and look for an **Open Anyway** button near the bottom. That path is
-Apple's, not something this project controls, and it does not always appear for locally
-signed apps — the Terminal command above is the one that reliably works.
-
-### Or build it yourself
-
-Open `Mira PDF to CSV.xcodeproj` in Xcode and press **⌘R**. Signing is set to
-*Sign to Run Locally*, so it needs **no Apple ID and no developer account**. An app you
-build yourself is never quarantined, so it just runs.
-
-Requires Xcode 15 or later and macOS 13 or later. There are no package dependencies —
-the app uses only PDFKit, AppKit and SwiftUI.
-
-This is the easiest route if you have Xcode: an app you build yourself is never
-quarantined, so none of the above applies.
-
-## Use it
-
-Drop a Mira report PDF on the window (or click *Choose PDF…*), check the summary, then
-click **Save CSV…** and pick where it goes.
+CI enforces this: if an off-origin URL or a network API ever appears in the site code, the
+build fails.
 
 ## Output
 
@@ -101,44 +46,65 @@ column into text and break charting. So the numeric column holds the limit value
 ## Where the data comes from
 
 Only the **Data recorded** tables at the back of the report. The hormone charts earlier in
-the report repeat values without units or timestamps and are not read — if you feed the app
-a PDF containing only chart pages, it refuses rather than guessing.
+the report repeat values without units or timestamps and are not read — feed the page a PDF
+containing only chart pages and it refuses rather than guessing.
 
 ## Accuracy
 
-The parser was checked against the sample report cell by cell using a completely separate
-PDF engine (Poppler `pdftotext`) as an independent reference: 113 tests, 452 readings,
-zero mismatches across all seven columns. That count also matches the report's own
-statement that it contains 113 testing data points.
+Checked against a real report cell by cell using Poppler `pdftotext` as an independent
+reference: 113 tests, 452 readings, zero mismatches across all seven columns. That count
+also matches the report's own statement that it contains 113 testing data points. A second
+implementation built on Apple's PDFKit produced a byte-identical CSV, so three independent
+PDF engines agree on the same output.
 
-One implementation note worth keeping: PDFKit's `page.string` returns the hormone labels as
-one block and their values as another, so `LH` and `13.8 mlU/ml 9:27 AM` are many lines
-apart and cannot be paired by reading order. The app rebuilds each printed row from the
-on-page rectangle of every text token instead. `characterBounds(at:)` looks like the
-obvious tool for this and is deliberately not used — on this report it returns rectangles
-that do not line up with `page.string`, which silently scrambles the text.
+Two things this parser has to get right, both learned the hard way:
+
+**Rows are rebuilt from position, not reading order.** The date cell and the first hormone
+share a printed row but sit far apart horizontally, and PDF text extractors disagree about
+how to order that — some return every hormone label as one block and every value as
+another, so `LH` and `13.8 mlU/ml 9:27 AM` end up nowhere near each other. Pairing them by
+reading order looks fine until it isn't. Each row is reassembled by grouping text by
+vertical overlap and sorting by x.
+
+**The unit tolerates internal whitespace.** The micro sign in `μg/ml` is set in a different
+font from the rest of the unit, so some extractors emit it as its own text run and the
+rebuilt row reads `PdG 28.9 μ g/ml`. An earlier pattern required them to be adjacent and
+dropped **every PdG reading** — 339 of 452 — while still producing a clean-looking CSV with
+one column quietly empty. That is the failure mode this project guards hardest against.
+
+### Tests
+
+`.github/workflows/check.yml` runs on every push:
+
+- generates a synthetic report with `tools/make-fixture.py` — invented values, but it
+  reproduces the split micro sign, the out-of-range markers, the split date column and a
+  decoy chart page — and asserts the resulting CSV exactly, **including the reading count**,
+  so a silently dropped hormone fails the build instead of shipping;
+- refuses a corrupt PDF rather than returning empty results;
+- checks the vendored pdf.js matches the version the test runs against;
+- fails if any off-origin URL or network API appears in the site code.
+
+Run them yourself:
+
+```
+python3 tools/make-fixture.py /tmp/fixture.pdf
+npm install --no-save pdfjs-dist@5.4.149
+node tools/test-parser.mjs /tmp/fixture.pdf
+```
 
 ## Layout
 
-- `Sources/MiraParser.swift` — PDF reading, parsing and CSV generation. No UI, no
-  dependencies; this is the part worth reviewing if you care about correctness.
-- `Sources/MiraExtractApp.swift` — the window, drop zone and save panel.
-- `Sources/MiraExtract.entitlements` — sandbox, minus network.
-- `.github/workflows/build.yml` — builds, verifies and publishes each release.
-- `docs/` — the browser version, served by GitHub Pages. `docs/mira-parser.js` is a
-  direct port of `MiraParser.swift` and must stay behaviourally identical to it.
+- `docs/mira-parser.js` — PDF reading, parsing and CSV generation. No UI, no dependencies
+  beyond pdf.js; this is the part worth reviewing if you care about correctness.
+- `docs/app.js`, `docs/index.html`, `docs/styles.css` — the page.
 - `docs/vendor/` — [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0), vendored so
   the page makes no third-party requests and works offline.
+- `tools/` — fixture generator and parser tests.
 
-## Privacy
-
-The app is sandboxed and has **no network entitlement**, so it is not merely promising not
-to phone home — macOS will not let it. It can read the file you open or drop and write the
-file you save, and nothing else. No analytics, no telemetry, no network of any kind.
-
-CI checks this on every build: if the app ever stops being sandboxed or starts requesting
-network access, the build fails.
+Editing `docs/` and pushing to `main` republishes the site; GitHub Pages serves from that
+folder. There is no build step.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Includes pdf.js, which is Apache-2.0 — see
+[`docs/vendor/pdfjs-LICENSE`](docs/vendor/pdfjs-LICENSE).

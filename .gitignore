@@ -1,12 +1,6 @@
-# Build products — rebuild in Xcode or let GitHub Actions do it.
-build/
-DerivedData/
-*.app/
-
-# Xcode per-user state.
-xcuserdata/
-*.xcuserdatad
-*.xcworkspace/xcuserdata/
+# Test fixtures are generated, never committed.
+fixture.pdf
+node_modules/
 
 # Never commit report PDFs or extracted data; they are personal medical records.
 *.pdf
